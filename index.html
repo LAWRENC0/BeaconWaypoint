@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Beacon Finder</title>
   <style>
     :root {
@@ -17,6 +17,7 @@
       }
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, sans-serif; }
     main { max-width: 760px; margin: 0 auto; padding: 16px; }
     h1 { font-size: 1.5rem; margin: 8px 0 4px; }
@@ -38,7 +39,10 @@
     .status b { font-weight: 600; }
     .ok { color: var(--ok); } .warn { color: var(--warn); }
 
-    input[type=text] { width: 100%; padding: 12px; font-size: 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); }
+    input[type=text], input[type=number], select { width: 100%; padding: 12px; font-size: 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); }
+    .search { display: flex; gap: 8px; }
+    .search input { flex: 1; min-width: 0; }
+    .choice { display: inline-block; margin: 6px 16px 0 0; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
     .btn { appearance: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 11px 16px; border-radius: 10px; font-size: 0.95rem; cursor: pointer; }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
@@ -61,7 +65,7 @@
     .slider { margin: 12px 0 4px; }
     .slider .head { display: flex; justify-content: space-between; font-weight: 600; }
     .slider output { color: var(--accent); font-variant-numeric: tabular-nums; }
-    .slider input { width: 100%; accent-color: var(--accent); }
+    .slider input[type=range] { width: 100%; accent-color: var(--accent); }
     .slider p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
 
     .step { display: none; }
@@ -71,10 +75,41 @@
     .card.sheet.on { display: block; }
     @keyframes sheetIn { from { transform: translateY(100%); } to { transform: none; } }
     .sheet-only { display: none; }
-    .sheet .sheet-only { display: flex; }
+    .sheet .sheet-only { display: block; }
     .cal-only { display: none; }
     .calmode .cal-only { display: block; }
     @media (prefers-reduced-motion: reduce) { .card.sheet { animation: none; } }
+    /* Little height (phone in landscape, less still with the keyboard open): keep room for the results. */
+    @media (max-height: 420px) {
+      .card.sheet { max-height: 92vh; padding: 10px 14px; }
+      .sheet .lead, .sheet .cal-only p { display: none; }
+    }
+    @media (max-height: 230px) {
+      .sheet h2, .sheet .cal-only { display: none; }
+    }
+    #landmarks { list-style: none; padding: 0; margin: 8px 0 0; }
+    #landmarks li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+    #landmarks .btn { padding: 6px 12px; }
+    footer { color: var(--muted); font-size: 0.8rem; margin-top: 20px; }
+    footer a { color: inherit; }
+
+    /* Full screen: the camera fills the window, with text and buttons on top of it. */
+    body.immersive { overflow: hidden; }
+    .immersive #live-card { position: fixed; inset: 0; z-index: 10; margin: 0; padding: 0; border: 0; border-radius: 0; background: #000; color: #fff; display: flex; align-items: center; justify-content: center; }
+    .immersive #live { --h: 100vh; max-width: none; max-height: none; width: min(100vw, calc(var(--h) * var(--ar, 1.78))); border-radius: 0; }
+    @supports (height: 100dvh) { .immersive #live { --h: 100dvh; } }
+    .immersive #live.calibrating { outline-offset: -3px; }
+    .immersive #target-line, .immersive #live-settings { display: none; }
+    .immersive #liveMsg { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 12px; border-radius: 10px; background: rgba(0,0,0,0.6); text-align: center; pointer-events: none; }
+    .immersive #liveMsg:empty, .immersive #cal-hint:empty { display: none; }
+    .immersive #live-panel { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); pointer-events: none; }
+    .immersive #live-panel .row { justify-content: center; }
+    .immersive #live-panel .btn, .immersive #pend-panel input { pointer-events: auto; }
+    .immersive #live-panel .btn:not(.primary) { background: rgba(0,0,0,0.55); color: #fff; border-color: rgba(255,255,255,0.4); }
+    .immersive #cal-hint, .immersive #pend-panel { max-width: 640px; margin: 0 auto 6px; padding: 6px 12px; border-radius: 10px; background: rgba(0,0,0,0.6); color: #fff; min-height: 0; }
+    .immersive #pend-panel p { color: #ddd; }
+    /* While tapping a landmark, keep the picture as clear as possible. */
+    .immersive.aiming #change-target, .immersive.aiming #show-landmarks { display: none; }
     #target-line { margin: 0 0 8px; font-weight: 600; color: var(--ink); }
     nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
   </style>
@@ -97,15 +132,17 @@
     <p class="lead" id="target-lead">Type a name or address, then pick the right match from the list.</p>
     <div class="cal-only slider">
       <div class="head">What will you tap?</div>
-      <label style="display:block;margin-top:6px"><input type="radio" name="cal-kind" value="ground" checked> The base of something (ground level)</label>
-      <label style="display:block;margin-top:6px"><input type="radio" name="cal-kind" value="top"> The top of a building or tower</label>
-      <p>Start with bases: they tell the app the pitch. Tops are then measured from their tap.</p>
+      <label class="choice"><input type="radio" name="cal-kind" value="top" checked> The top of a building, tower or hill</label>
+      <label class="choice"><input type="radio" name="cal-kind" value="ground"> The base, where it meets the ground</label>
+      <p>Either works. If you can see the base, it also corrects the tilt.</p>
     </div>
-    <input id="place" type="text" placeholder="e.g. Colosseum, Rome" autocomplete="off">
-    <div class="row"><button id="search" class="btn primary">Search</button></div>
+    <div class="search">
+      <input id="place" type="text" placeholder="e.g. Colosseum, Rome" aria-label="Place name or address" autocomplete="off" enterkeyhint="search">
+      <button id="search" class="btn primary">Search</button>
+      <button id="sheet-done" class="btn sheet-only">Close</button>
+    </div>
     <ul id="candidates" aria-label="Search results"></ul>
     <div id="hint-target" class="hint"></div>
-    <div class="row sheet-only"><button id="sheet-done" class="btn primary">Done</button></div>
   </section>
 
   <!-- Step 2: access -->
@@ -115,52 +152,58 @@
     <div class="status"><span>Camera</span><b id="st-cam">not started</b></div>
     <div class="status"><span>Location (GPS)</span><b id="st-gps">not started</b></div>
     <div class="status"><span>Compass / motion</span><b id="st-sensor">not started</b></div>
-    <div class="row" id="cam-row" hidden>
-      <label style="width:100%">Camera
-        <select id="cam-select" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin-top:6px"></select>
-      </label>
-    </div>
     <div class="row"><button id="start-access" class="btn primary">Start camera and sensors</button></div>
     <div id="hint-access" class="hint"></div>
     <p class="lead" id="device-line" style="margin-top:12px"></p>
   </section>
 
   <!-- Step 3: live -->
-  <section class="card step" data-step="2">
+  <section class="card step" id="live-card" data-step="2">
     <p id="target-line"></p>
     <canvas id="live" aria-label="Live camera view with beacon"></canvas>
     <div id="liveMsg"></div>
-    <div class="row">
-      <button id="change-target" class="btn">Change target</button>
-      <button id="fullscreen" class="btn">Full screen</button>
-      <button id="calibrate" class="btn primary">Calibrate with landmarks</button>
-      <button id="show-landmarks" class="btn">Show landmarks</button>
+    <div id="live-panel">
+      <div id="cal-hint" class="hint"></div>
+      <div id="pend-panel" class="slider" hidden>
+        <div class="head"><span>Height above its ground</span><span><output id="pend-out">0</output> m</span></div>
+        <input id="pend-height" type="range" min="-20" max="300" step="1" value="0" aria-label="Height above its ground">
+        <p>This is the height measured from your tap. Change it only if you know the real one, then save.</p>
+        <div class="row"><button id="pend-save" class="btn primary">Save landmark</button><button id="pend-discard" class="btn">Discard</button></div>
+      </div>
+      <div class="row">
+        <button id="change-target" class="btn">Change target</button>
+        <button id="fullscreen" class="btn">Full screen</button>
+        <button id="calibrate" class="btn primary">Calibrate with landmarks</button>
+        <button id="show-landmarks" class="btn">Show landmarks</button>
+      </div>
     </div>
-    <div id="cal-hint" class="hint"></div>
 
-    <div id="pend-panel" class="slider" hidden style="margin-top:10px">
-      <div class="head">Top height above ground <output id="pend-out">0</output> m</div>
-      <input id="pend-height" type="range" min="-20" max="300" step="1" value="0">
-      <p>Move the ring onto the top of the building, then save. The starting height is the app's estimate from your tap.</p>
-      <div class="row"><button id="pend-save" class="btn primary">Save top</button><button id="pend-discard" class="btn">Discard</button></div>
-    </div>
-
-    <details>
+    <details id="live-settings">
       <summary>Settings</summary>
-      <div class="slider">
-        <div class="head">Field of view <output id="fovOut">70</output>°</div>
-        <input id="fov" type="range" min="30" max="110" step="1" value="70">
-        <p>How wide your lens sees. About 70° is typical for a phone. Saved per device.</p>
+      <div class="slider" id="cam-row" hidden>
+        <label class="head" for="cam-select">Camera</label>
+        <select id="cam-select" style="margin-top:6px"></select>
+        <p>Pick the normal (1x) lens if the picture opens on the wide one. Calibration is kept for each camera.</p>
       </div>
       <div class="slider">
-        <div class="head">Target height above ground <output id="heightOut">0</output> m</div>
-        <input id="height" type="range" min="-50" max="500" step="1" value="0">
-        <p>How much higher the target's top is than the ground there. Leave at 0 for a ground-level target.</p>
+        <div class="head"><span>Target height above ground</span><span><output id="heightOut">0</output> m</span></div>
+        <input id="height" type="range" min="-50" max="500" step="1" value="0" aria-label="Target height above ground">
+        <p>0 points at the base of the target. Raise it to point at the top.</p>
+      </div>
+      <div class="slider">
+        <label class="head" for="eye">Your height above the ground, in metres</label>
+        <input id="eye" type="number" min="0" max="900" step="0.1" value="1.6" inputmode="decimal" style="margin-top:6px">
+        <p>1.6 when standing on the ground. Add the height of the floor on a balcony, terrace or tower.</p>
+      </div>
+      <div class="slider">
+        <div class="head"><span>Assumed field of view</span><span><output id="fovOut">70</output>°</span></div>
+        <input id="fov" type="range" min="30" max="120" step="1" value="70" aria-label="Assumed field of view">
+        <p>How wide your lens sees: about 70° for a normal phone camera, 110° for an ultra-wide, 30° for a telephoto. Landmarks correct it.</p>
       </div>
       <div id="cal-info" class="hint"></div>
+      <ul id="landmarks" aria-label="Saved landmarks"></ul>
       <div class="row">
-        <button id="undo-cal" class="btn">Undo last landmark</button>
-        <button id="reset-cal" class="btn">Reset calibration for this device</button>
+        <button id="reset-cal" class="btn">Reset calibration for this camera</button>
       </div>
     </details>
   </section>
@@ -175,11 +218,16 @@
     <p class="lead">Your browser may be running an old copy of this page. Fully close the browser, reopen this page, or clear this site's data and try again.</p>
   </section>
 
+  <footer>
+    Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, searched with <a href="https://photon.komoot.io">Photon</a> and Nominatim. Terrain heights by <a href="https://open-meteo.com">Open-Meteo</a> (Copernicus DEM).
+    Searches, the places you pick and your position are sent to these services. The camera picture and your calibration stay on this device.
+  </footer>
+
   <!-- Hidden camera feed; drawn onto the canvas each frame. -->
   <video id="cam" playsinline muted autoplay style="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none"></video>
 </main>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 <script>
   // If the app script never starts (syntax error, old cached copy), say so instead of showing a dead page.
   setTimeout(function () {
